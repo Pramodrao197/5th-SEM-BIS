@@ -1,0 +1,57 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+np.random.seed(42)
+n = 30
+iterations = 250
+demand = 1000
+
+# Example generator fuel-cost coefficients
+A = np.array([0.004, 0.006, 0.009])
+B = np.array([5, 4.5, 4.8])
+C = np.array([200, 180, 150])
+
+def fuel_cost(p):
+    return np.sum(A*p**2 + B*p + C)
+
+def fitness(p):
+    return fuel_cost(p) + 100*(np.sum(p)-demand)**2
+
+position = np.random.uniform(100, 600, (n, 3))
+velocity = np.zeros((n, 3))
+pbest = position.copy()
+pbest_cost = np.array([fitness(p) for p in position])
+gbest = pbest[np.argmin(pbest_cost)].copy()
+history = []
+
+for t in range(iterations):
+    for i in range(n):
+        r1, r2 = np.random.rand(2, 3)
+        velocity[i] = (0.7*velocity[i]
+                       + 1.5*r1*(pbest[i]-position[i])
+                       + 1.5*r2*(gbest-position[i]))
+        position[i] = np.clip(position[i]+velocity[i], 100, 600)
+        cost = fitness(position[i])
+        if cost < pbest_cost[i]:
+            pbest[i] = position[i].copy()
+            pbest_cost[i] = cost
+    gbest = pbest[np.argmin(pbest_cost)].copy()
+    history.append(fitness(gbest))
+
+# Correct the small residual demand mismatch
+power = gbest + (demand - np.sum(gbest))/3
+print('Finding cheapest way to generate 1000 MW')
+print('----- OPTIMIZATION RESULTS -----')
+for i, p in enumerate(power, 1):
+    print(f'Generator {i} output: {p:.2f} MW')
+print(f'Total Power Generated: {sum(power):.2f} MW')
+print(f'Total Hourly Fuel Cost: ${fuel_cost(power):.2f}')
+
+plt.figure(figsize=(9, 5))
+plt.plot(range(1, iterations+1), history)
+plt.title('PSO Cost Reduction over Iterations')
+plt.xlabel('Iteration')
+plt.ylabel('Penalized Total Cost ($)')
+plt.grid(True)
+plt.tight_layout()
+plt.show()
