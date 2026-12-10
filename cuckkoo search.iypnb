@@ -1,0 +1,78 @@
+import numpy as np
+from math import gamma, sin, pi
+
+np.random.seed(42)
+
+weights = np.array([10, 20, 30, 40, 50,
+                    60, 70, 80, 90, 100])
+
+values = np.array([15, 25, 35, 45, 55,
+                   60, 65, 70, 75, 80])
+
+capacity = 150
+n = len(weights)
+
+num_nests = 30
+iterations = 100
+pa = 0.25
+
+def fitness(solution):
+    weight = np.sum(solution * weights)
+    value = np.sum(solution * values)
+
+    if weight > capacity:
+        return 0
+
+    return value
+
+def levy_flight():
+    beta = 1.5
+
+    sigma = (
+        gamma(1 + beta) * sin(pi * beta / 2) /
+        (gamma((1 + beta) / 2) * beta *
+         2 ** ((beta - 1) / 2))
+    ) ** (1 / beta)
+
+    u = np.random.normal(0, sigma, n)
+    v = np.random.normal(0, 1, n)
+
+    return u / (np.abs(v) + 1e-10) ** (1 / beta)
+
+nests = np.random.rand(num_nests, n)
+
+def binary(nest):
+    return (nest > 0.5).astype(int)
+
+best = np.zeros(n, dtype=int)
+
+for iteration in range(iterations):
+
+    for i in range(num_nests):
+
+        new_nest = np.clip(
+            nests[i] + 0.1 * levy_flight(), 0, 1
+        )
+
+        j = np.random.randint(num_nests)
+
+        if fitness(binary(new_nest)) > fitness(binary(nests[j])):
+            nests[j] = new_nest
+
+    scores = [fitness(binary(x)) for x in nests]
+
+    current_best = binary(nests[np.argmax(scores)])
+
+    if fitness(current_best) > fitness(best):
+        best = current_best.copy()
+
+    worst = np.argsort(scores)[:int(pa * num_nests)]
+
+    for j in worst:
+        nests[j] = np.random.rand(n)
+
+print("CUCKOO SEARCH")
+print("Optimal Selection:", best)
+print("Selected Item Indices:", np.where(best == 1)[0])
+print("Total Weight Used:", np.sum(best * weights), "/", capacity)
+print("Maximum Value:", fitness(best))
