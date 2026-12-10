@@ -1,0 +1,116 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+np.random.seed(42)
+
+# Initialize cities and parameters
+n_cities = 10
+n_ants = 20
+n_iterations = 100
+
+alpha = 1
+beta = 2
+evaporation = 0.5
+
+cities = np.random.rand(n_cities, 2) * 100
+
+# Create distance matrix
+distance = np.zeros((n_cities, n_cities))
+
+for i in range(n_cities):
+    for j in range(n_cities):
+        distance[i, j] = np.linalg.norm(
+            cities[i] - cities[j]
+        )
+
+# Initialize pheromone matrix
+pheromone = np.ones((n_cities, n_cities))
+
+start_city = 0
+end_city = n_cities - 1
+
+best_route = None
+best_distance = float('inf')
+
+# Ant Colony Optimization
+for iteration in range(n_iterations):
+
+    routes = []
+    distances = []
+
+    for ant in range(n_ants):
+
+        route = [start_city]
+
+        unvisited = list(range(n_cities))
+        unvisited.remove(start_city)
+        unvisited.remove(end_city)
+
+        while unvisited:
+
+            current = route[-1]
+
+            probabilities = np.array([
+                pheromone[current, city] ** alpha *
+                (1 / (distance[current, city] + 1e-10)) ** beta
+                for city in unvisited
+            ])
+
+            probabilities /= probabilities.sum()
+
+            next_city = np.random.choice(
+                unvisited, p=probabilities
+            )
+
+            route.append(next_city)
+            unvisited.remove(next_city)
+
+        route.append(end_city)
+
+        total_distance = sum(
+            distance[route[i], route[i + 1]]
+            for i in range(len(route) - 1)
+        )
+
+        routes.append(route)
+        distances.append(total_distance)
+
+        if total_distance < best_distance:
+            best_distance = total_distance
+            best_route = route.copy()
+
+    # Pheromone evaporation
+    pheromone *= (1 - evaporation)
+
+    # Update pheromone values
+    for route, length in zip(routes, distances):
+        for i in range(len(route) - 1):
+            a, b = route[i], route[i + 1]
+
+            pheromone[a, b] += 1 / length
+            pheromone[b, a] += 1 / length
+
+# Display results
+print("Optimization Complete!")
+print("Best Route:", best_route)
+print("Best Route Distance Found:",
+      round(best_distance, 2), "units")
+print("Fitness Value:", round(1 / best_distance, 6))
+
+# Plot best route
+route_points = cities[best_route]
+
+plt.figure(figsize=(8, 6))
+plt.scatter(cities[:, 0], cities[:, 1], c='red')
+
+plt.plot(route_points[:, 0],
+         route_points[:, 1], 'b-o')
+
+for i, city in enumerate(cities):
+    plt.text(city[0] + 1, city[1] + 1, str(i))
+
+plt.title("Ant Colony Optimization - Best Route")
+plt.xlabel("X Coordinate")
+plt.ylabel("Y Coordinate")
+plt.grid()
+plt.show()
